@@ -11,9 +11,9 @@ export default function VisualScanner({ products, onProductDetected, onLowConfid
   const [statusText, setStatusText] = useState('Menginisialisasi Kamera...');
   const [activeScan, setActiveScan] = useState(false);
 
+  // 1. Setup Camera (Hanya dipanggil sekali saat komponen terpasang)
   useEffect(() => {
     let activeStream = null;
-    let scanInterval = null;
 
     async function setupCamera() {
       try {
@@ -41,14 +41,28 @@ export default function VisualScanner({ products, onProductDetected, onLowConfid
 
     setupCamera();
 
+    return () => {
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+      }
+    };
+  }, []); // Run once on mount
+
+  // 2. Loop Pemindaian (Hanya berjalan ketika kamera aktif dan tidak dijeda)
+  useEffect(() => {
+    if (!hasCamera) return;
+
+    let scanInterval = null;
+
     // Start scanning interval (every 800ms to stay well under the 1.2s requirement)
     scanInterval = setInterval(() => {
       if (isScanningPaused || !videoRef.current || videoRef.current.readyState !== 4) {
         return;
       }
 
+      // Visual scan pulse indicator
       setActiveScan(true);
-      setTimeout(() => setActiveScan(false), 200); // Visual scan pulse indicator
+      setTimeout(() => setActiveScan(false), 200);
 
       const vector = getRGBVector(videoRef.current);
       if (!vector) return;
@@ -82,14 +96,11 @@ export default function VisualScanner({ products, onProductDetected, onLowConfid
     }, 800);
 
     return () => {
-      if (activeStream) {
-        activeStream.getTracks().forEach(track => track.stop());
-      }
       if (scanInterval) {
         clearInterval(scanInterval);
       }
     };
-  }, [products, onProductDetected, onLowConfidenceDetected, isScanningPaused]);
+  }, [products, onProductDetected, onLowConfidenceDetected, isScanningPaused, hasCamera]);
 
   return (
     <div className="scanner-container">
@@ -291,6 +302,16 @@ export default function VisualScanner({ products, onProductDetected, onLowConfid
           color: #e2e8f0;
           font-size: 13px;
           font-weight: 500;
+        }
+
+        @media (max-width: 480px) {
+          .scanner-container {
+            padding: 10px;
+            border-radius: 12px;
+          }
+          .status-message {
+            font-size: 11px;
+          }
         }
       `}</style>
     </div>
